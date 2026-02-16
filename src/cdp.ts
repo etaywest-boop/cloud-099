@@ -22,9 +22,11 @@ function encode(data: string): Uint8Array[] {
 
 function createDecoder() {
   const pending: Uint8Array[] = []
+  let totalBytes = 0
 
   return (chunk: Uint8Array): string | null => {
     pending.push(chunk)
+    totalBytes += chunk.length
     const first = pending[0]
 
     if (first.length < HEADER) return null
@@ -33,14 +35,18 @@ function createDecoder() {
 
     if (expected > MAX_MSG) {
       pending.length = 0
+      totalBytes = 0
       return null
     }
-    let total = -HEADER
 
+    if (totalBytes - HEADER < expected) return null
+
+    let accumulated = -HEADER
     for (let i = 0; i < pending.length; i++) {
-      total += pending[i].length
-      if (total === expected) {
+      accumulated += pending[i].length
+      if (accumulated === expected) {
         const parts = pending.splice(0, i + 1)
+        totalBytes -= accumulated + HEADER
         parts[0] = first.subarray(HEADER)
 
         const combined = new Uint8Array(expected)
